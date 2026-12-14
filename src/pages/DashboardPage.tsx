@@ -340,6 +340,7 @@ export function DashboardPage({
       <TodaySpendingCard
         transactions={state.transactions}
         realtimeConnected={realtimeConnected}
+        dailyLimit={state.settings.dailyExpenseLimit ?? 70_000}
         onAddCashExpense={onAddCashExpense}
       />
 

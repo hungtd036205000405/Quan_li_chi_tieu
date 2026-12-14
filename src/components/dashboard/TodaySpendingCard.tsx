@@ -10,6 +10,7 @@ import { Card } from '../ui/Card';
 interface TodaySpendingCardProps {
   transactions: Transaction[];
   realtimeConnected: boolean;
+  dailyLimit: number;
   onAddCashExpense: (data: {
     title: string;
     amount: number;
@@ -30,6 +31,7 @@ const QUICK_CASH_PRESETS: Array<{
 export function TodaySpendingCard({
   transactions,
   realtimeConnected,
+  dailyLimit,
   onAddCashExpense,
 }: TodaySpendingCardProps) {
   const [title, setTitle] = useState('');
@@ -51,6 +53,9 @@ export function TodaySpendingCard({
     .reduce((s, tx) => s + tx.amount, 0);
 
   const todayTotal = viettelTotal + cashTotal;
+  const dailyPercent = dailyLimit > 0 ? Math.min(100, (todayTotal / dailyLimit) * 100) : 0;
+  const dailyRemaining = dailyLimit - todayTotal;
+  const isOverDailyLimit = dailyLimit > 0 && todayTotal > dailyLimit;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,10 +99,40 @@ export function TodaySpendingCard({
             </div>
 
             <div className="text-right">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Tổng đã tiêu hôm nay</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Hạn mức ngày: <strong>{formatVND(dailyLimit)}</strong>
+              </p>
               <p className="text-2xl font-bold text-rose-600 dark:text-rose-400">
                 -{formatVND(todayTotal)}
               </p>
+            </div>
+          </div>
+
+          {/* Daily Limit Progress */}
+          <div className="space-y-1.5 rounded-xl bg-white/80 p-3 dark:bg-slate-900/60">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-600 dark:text-slate-300">
+                Tiến độ hạn mức {formatVND(dailyLimit)}/ngày
+              </span>
+              <span
+                className={`font-semibold ${
+                  isOverDailyLimit
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {isOverDailyLimit
+                  ? `Vượt ${formatVND(Math.abs(dailyRemaining))}`
+                  : `Còn lại ${formatVND(dailyRemaining)}`}
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  isOverDailyLimit ? 'bg-rose-500' : dailyPercent >= 70 ? 'bg-amber-500' : 'bg-emerald-500'
+                }`}
+                style={{ width: `${dailyPercent}%` }}
+              />
             </div>
           </div>
 

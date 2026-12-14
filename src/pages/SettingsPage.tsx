@@ -72,6 +72,9 @@ export function SettingsPage({
   const [monthlyExpenseAlertLimit, setMonthlyExpenseAlertLimit] = useState(
     String(settings.monthlyExpenseAlertLimit ?? 2_800_000)
   );
+  const [dailyExpenseLimit, setDailyExpenseLimit] = useState(
+    String(settings.dailyExpenseLimit ?? 70_000)
+  );
 
   const [recModalOpen, setRecModalOpen] = useState(false);
   const [recTitle, setRecTitle] = useState('');
@@ -122,6 +125,7 @@ export function SettingsPage({
       defaultTutorIncome: Math.max(0, Number(defaultTutorIncome) || 0),
       budgetStartDay: Math.min(28, Math.max(1, Number(budgetStartDay) || 1)),
       monthlyExpenseAlertLimit: Math.max(0, Number(monthlyExpenseAlertLimit) || 2_800_000),
+      dailyExpenseLimit: Math.max(0, Number(dailyExpenseLimit) || 70_000),
     });
   };
 
@@ -413,6 +417,20 @@ export function SettingsPage({
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Hạn mức chi tiêu mỗi ngày (VNĐ)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={10000}
+                value={dailyExpenseLimit}
+                onChange={(e) => setDailyExpenseLimit(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">

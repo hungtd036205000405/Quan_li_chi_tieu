@@ -78,6 +78,7 @@ export interface UserSettings {
   defaultTutorIncome: number;
   budgetStartDay: number;
   monthlyExpenseAlertLimit: number;
+  dailyExpenseLimit: number;
   theme: 'light' | 'dark';
 }
 
