@@ -12,6 +12,8 @@ import {
   GraduationCap,
   Users,
   Flame,
+  Sparkles,
+  Plus,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -288,6 +290,56 @@ export function DashboardPage({
           </Button>
         </div>
       )}
+
+      {/* Executive Net Worth Hero Card */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 p-6 text-white shadow-lg dark:from-emerald-700 dark:via-emerald-900 dark:to-slate-900">
+        {/* Subtle decorative ambient circles */}
+        <div className="pointer-events-none absolute -top-16 -right-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-teal-300/15 blur-2xl" />
+
+        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-emerald-50 backdrop-blur-xs">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Tổng quan tài sản cá nhân • {formatMonthLabel(selectedMonth)}</span>
+            </div>
+            <p className="mt-3 text-xs font-medium uppercase tracking-wider text-emerald-100/80">
+              Tổng tài sản ròng (Bank + Vàng + Tiết kiệm)
+            </p>
+            <p className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+              {formatVND(totalNetWorth)}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-emerald-50/90">
+              <span>
+                Tài khoản bank: <strong className="text-white">{formatVND(currentBankBalance)}</strong>
+              </span>
+              <span className="opacity-50">•</span>
+              <span>
+                Vàng & Tiết kiệm: <strong className="text-white">{formatVND(totalSavings)}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onQuickAdd}
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 shadow-sm transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Ghi giao dịch mới
+            </button>
+            <button
+              type="button"
+              onClick={onOpenViettelImport}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/20 cursor-pointer"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              Đồng bộ Viettel Money
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

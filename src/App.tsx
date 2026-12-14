@@ -612,7 +612,7 @@ export function App() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#f6f8f7] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen text-slate-900 dark:text-slate-100">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}

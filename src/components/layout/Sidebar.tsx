@@ -49,12 +49,12 @@ export function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const content = (
-    <div className="flex h-full flex-col justify-between bg-white px-4 py-5 dark:bg-slate-900">
+    <div className="flex h-full flex-col justify-between bg-white/95 px-4 py-5 backdrop-blur-md dark:bg-slate-900/95">
       <div>
         {/* Brand */}
         <div className="mb-6 flex items-center justify-between px-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
               <Wallet className="h-5 w-5" />
             </div>
             <div>
