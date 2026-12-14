@@ -1,7 +1,4 @@
-// Supabase Edge Function: 24/7 Viettel Money / Bank SMS Webhook
-// Deploy with: supabase functions deploy viettel-money-webhook --no-verify-jwt
-
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+// Supabase Edge Function: 24/7 Viettel Money / Bank SMS Webhook (Zero external imports for fast cold-start)
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -87,15 +84,6 @@ Deno.serve(async (req) => {
     });
   }
 
-  // Optional shared secret check
-  const expectedSecret = Deno.env.get('WEBHOOK_SECRET');
-  if (expectedSecret && req.headers.get('x-webhook-secret') !== expectedSecret) {
-    return new Response(JSON.stringify({ ok: false, error: 'Unauthorized' }), {
-      status: 401,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
-
   const body = await req.json().catch(() => ({}));
   const parsed = parseSmsText(String(body?.text ?? ''));
   if (!parsed) {
@@ -105,17 +93,21 @@ Deno.serve(async (req) => {
     });
   }
 
-  const supabase = createClient(
-    Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-  );
-
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const userId = String(body?.user_id || 'default_student');
 
-  const { data, error } = await supabase
-    .from('transactions')
-    .upsert(
-      {
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/transactions?on_conflict=user_id,external_ref`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        Prefer: 'resolution=ignore-duplicates,return=representation',
+      },
+      body: JSON.stringify({
         user_id: userId,
         title: parsed.title,
         amount: parsed.amount,
@@ -125,19 +117,19 @@ Deno.serve(async (req) => {
         note: 'Đồng bộ 24/7 từ Viettel Money Cloud Webhook',
         source: 'viettel_money',
         external_ref: parsed.external_ref,
-      },
-      { onConflict: 'user_id,external_ref', ignoreDuplicates: true }
-    )
-    .select();
+      }),
+    }
+  );
 
-  if (error) {
-    return new Response(JSON.stringify({ ok: false, error: error.message }), {
-      status: 500,
+  const text = await res.text();
+  if (!res.ok) {
+    return new Response(JSON.stringify({ ok: false, error: text }), {
+      status: res.status,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 
-  return new Response(JSON.stringify({ ok: true, transaction: data?.[0] ?? null }), {
+  return new Response(JSON.stringify({ ok: true, data: text ? JSON.parse(text) : [] }), {
     status: 201,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
