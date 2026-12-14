@@ -182,13 +182,9 @@ export function getDueRecurringIncomes(
   today: Date = new Date()
 ): RecurringIncome[] {
   const currentMonth = getMonthKey(today);
-  const currentDay = today.getDate();
 
   return recurringIncomes.filter(
-    (item) =>
-      item.enabled &&
-      item.dayOfMonth <= currentDay &&
-      item.lastConfirmedMonth !== currentMonth
+    (item) => item.enabled && item.lastConfirmedMonth !== currentMonth
   );
 }
 

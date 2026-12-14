@@ -179,10 +179,10 @@ export function DashboardPage({
               </div>
               <div>
                 <h4 className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">
-                  Có {dueRecurring.length} khoản thu nhập định kỳ đến hạn tháng này
+                  Khoản thu nhập định kỳ tháng này (chờ xác nhận)
                 </h4>
                 <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
-                  Khoản thu chỉ được cộng vào số dư khi bạn xác nhận đã thực sự nhận tiền.
+                  {dueRecurring.map((d) => `${d.title} (dự kiến ngày ${d.dayOfMonth})`).join(', ')} — chỉ cộng vào số dư khi bạn bấm xác nhận đã nhận tiền.
                 </p>
               </div>
             </div>
