@@ -34,6 +34,8 @@ export interface Budget {
   label: string;
   categories: ExpenseCategory[];
   limit: number;
+  /** Optional prior spending already used before app tracking began, keyed by YYYY-MM */
+  priorSpentByMonth?: Record<string, number>;
 }
 
 export interface SavingsGoal {

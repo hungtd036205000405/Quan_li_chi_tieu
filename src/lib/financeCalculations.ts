@@ -124,9 +124,11 @@ export function calculateBudgetStatuses(
   );
 
   return budgets.map((budget) => {
-    const spent = monthExpenses
+    const txSpent = monthExpenses
       .filter((tx) => budget.categories.includes(tx.category as never))
       .reduce((sum, tx) => sum + tx.amount, 0);
+    const priorSpent = budget.priorSpentByMonth?.[monthKey] ?? 0;
+    const spent = txSpent + priorSpent;
 
     const remaining = budget.limit - spent;
     const percent = budget.limit > 0 ? (spent / budget.limit) * 100 : spent > 0 ? 100 : 0;
