@@ -137,7 +137,8 @@ export function createDefaultFinanceState(): FinanceState {
         amount: 3_000_000,
         dayOfMonth: 5,
         enabled: true,
-        note: 'Trợ cấp cố định hàng tháng từ gia đình',
+        lastConfirmedMonth: currentMonth,
+        note: 'Đã nhận trong tháng này — tự nhắc lại vào tháng sau',
       },
     ],
   };
