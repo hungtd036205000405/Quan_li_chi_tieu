@@ -562,9 +562,10 @@ export function App() {
 
   const handleResetAllData = () => {
     const fresh = resetFinanceStorage();
+    void saveFinanceState(fresh);
     setState(fresh);
     setSelectedMonth(getMonthKey(new Date()));
-    showToast('Đã khôi phục dữ liệu mặc định.', 'info');
+    showToast('Đã khôi phục dữ liệu mặc định và đồng bộ lên Supabase.', 'info');
   };
 
   if (loading) {
