@@ -1,13 +1,15 @@
 import { createDefaultFinanceState } from '../data/defaultData';
-import type { FinanceState } from '../types/finance';
+import type { FinanceState, Transaction } from '../types/finance';
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 
 const STORAGE_KEY = 'student_finance_state_v1';
+const DEFAULT_USER_ID = 'default_student';
 
 /**
- * Storage abstraction layer.
- * Currently persists to localStorage and syncs with Supabase when configured
- * (via `student_finance_states` table or normalized tables).
+ * Storage layer:
+ * - When Supabase is configured (`VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`),
+ *   reads and writes directly to Supabase PostgreSQL (`student_finance_states` + `transactions`).
+ * - Falls back to localStorage only when Supabase is not configured.
  */
 export async function loadFinanceState(): Promise<{
   state: FinanceState;
@@ -15,23 +17,51 @@ export async function loadFinanceState(): Promise<{
 }> {
   const supabase = getSupabaseClient();
   if (supabase && isSupabaseConfigured) {
-    try {
-      const { data: authData } = await supabase.auth.getUser();
-      const userId = authData?.user?.id ?? 'default_student';
-      const { data, error } = await supabase
-        .from('student_finance_states')
-        .select('payload')
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (!error && data?.payload) {
-        return {
-          state: mergeWithDefaults(data.payload as Partial<FinanceState>),
-          source: 'supabase',
-        };
-      }
-    } catch {
-      // Fallback gracefully to localStorage
+    const [{ data: stateRow, error: stateErr }, { data: txRows, error: txErr }] =
+      await Promise.all([
+        supabase
+          .from('student_finance_states')
+          .select('payload')
+          .eq('user_id', DEFAULT_USER_ID)
+          .maybeSingle(),
+        supabase
+          .from('transactions')
+          .select('*')
+          .eq('user_id', DEFAULT_USER_ID)
+          .order('date', { ascending: false })
+          .limit(500),
+      ]);
+
+    const baseState =
+      !stateErr && stateRow?.payload
+        ? mergeWithDefaults(stateRow.payload as Partial<FinanceState>)
+        : createDefaultFinanceState();
+
+    if (!stateErr && !stateRow?.payload) {
+      await supabase.from('student_finance_states').upsert({
+        user_id: DEFAULT_USER_ID,
+        payload: baseState,
+        updated_at: new Date().toISOString(),
+      });
     }
+
+    if (!txErr && Array.isArray(txRows)) {
+      const dbTransactions: Transaction[] = txRows.map((row) => ({
+        id: String(row.id),
+        title: String(row.title),
+        amount: Number(row.amount),
+        type: row.type === 'income' ? 'income' : 'expense',
+        category: String(row.category) as Transaction['category'],
+        date: String(row.date),
+        note: row.note ? String(row.note) : undefined,
+        source: (row.source as Transaction['source']) ?? 'manual',
+        externalRef: row.external_ref ? String(row.external_ref) : undefined,
+        createdAt: String(row.created_at ?? new Date().toISOString()),
+      }));
+      baseState.transactions = dbTransactions;
+    }
+
+    return { state: baseState, source: 'supabase' };
   }
 
   try {
@@ -50,41 +80,70 @@ export async function loadFinanceState(): Promise<{
 }
 
 export async function saveFinanceState(state: FinanceState): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (supabase && isSupabaseConfigured) {
+    const { error } = await supabase.from('student_finance_states').upsert({
+      user_id: DEFAULT_USER_ID,
+      payload: { ...state, transactions: [] },
+      updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      console.error('Failed to save state to Supabase:', error);
+    }
+    return;
+  }
+
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (err) {
     console.error('Failed to save to localStorage:', err);
   }
+}
 
+export async function upsertTransactionToDB(tx: Transaction): Promise<void> {
   const supabase = getSupabaseClient();
-  if (supabase && isSupabaseConfigured) {
-    try {
-      const { data: authData } = await supabase.auth.getUser();
-      const userId = authData?.user?.id ?? 'default_student';
-      await supabase.from('student_finance_states').upsert({
-        user_id: userId,
-        payload: state,
-        updated_at: new Date().toISOString(),
-      });
-    } catch {
-      // Keep localStorage as reliable primary cache
-    }
+  if (!supabase || !isSupabaseConfigured) return;
+
+  const { error } = await supabase.from('transactions').upsert({
+    id: tx.id,
+    user_id: DEFAULT_USER_ID,
+    title: tx.title,
+    amount: tx.amount,
+    type: tx.type,
+    category: tx.category,
+    date: tx.date,
+    note: tx.note ?? null,
+    source: tx.source ?? 'manual',
+    external_ref: tx.externalRef ?? null,
+    created_at: tx.createdAt,
+  });
+  if (error) {
+    console.error('Failed to upsert transaction to Supabase:', error);
+  }
+}
+
+export async function deleteTransactionFromDB(id: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase || !isSupabaseConfigured) return;
+
+  const { error } = await supabase
+    .from('transactions')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', DEFAULT_USER_ID);
+  if (error) {
+    console.error('Failed to delete transaction from Supabase:', error);
   }
 }
 
 export function resetFinanceStorage(): FinanceState {
   const fresh = createDefaultFinanceState();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+  if (!isSupabaseConfigured) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+  } else {
+    localStorage.removeItem(STORAGE_KEY);
+  }
   return fresh;
-}
-
-export function clearAllTransactionsKeepAssets(current: FinanceState): FinanceState {
-  const next: FinanceState = {
-    ...current,
-    transactions: [],
-  };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  return next;
 }
 
 function mergeWithDefaults(partial: Partial<FinanceState>): FinanceState {

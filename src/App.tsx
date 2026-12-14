@@ -31,9 +31,11 @@ import { SavingsPage } from './pages/SavingsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import {
+  deleteTransactionFromDB,
   loadFinanceState,
   resetFinanceStorage,
   saveFinanceState,
+  upsertTransactionToDB,
 } from './services/storageService';
 import { getSupabaseClient, isSupabaseConfigured } from './services/supabaseClient';
 import type {
@@ -238,17 +240,6 @@ export function App() {
       });
     };
 
-    supabase
-      .from('transactions')
-      .select('*')
-      .order('date', { ascending: false })
-      .limit(100)
-      .then(({ data }) => {
-        if (!cancelled && Array.isArray(data)) {
-          mergeCloud(data.map((r) => mapRow(r as Record<string, unknown>)));
-        }
-      });
-
     const channel = supabase
       .channel('student-finance-transactions')
       .on(
@@ -260,6 +251,18 @@ export function App() {
           mergeCloud([tx]);
           setRealtimeConnected(true);
           showToast(`Cloud Realtime: +1 giao dịch "${tx.title}"`);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'transactions' },
+        (payload) => {
+          if (cancelled || !payload.old?.id) return;
+          const deletedId = String(payload.old.id);
+          updateState((prev) => ({
+            ...prev,
+            transactions: prev.transactions.filter((t) => t.id !== deletedId),
+          }));
         }
       )
       .subscribe((status) => {
@@ -334,23 +337,29 @@ export function App() {
     editingId?: string
   ) => {
     if (editingId) {
+      let updatedTx: Transaction | null = null;
       updateState((prev) => ({
         ...prev,
-        transactions: prev.transactions.map((tx) =>
-          tx.id === editingId ? { ...tx, ...data, isSample: false } : tx
-        ),
+        transactions: prev.transactions.map((tx) => {
+          if (tx.id !== editingId) return tx;
+          updatedTx = { ...tx, ...data, isSample: false };
+          return updatedTx;
+        }),
       }));
+      if (updatedTx) void upsertTransactionToDB(updatedTx);
       showToast('Đã cập nhật giao dịch thành công.');
     } else {
       const newTx: Transaction = {
         ...data,
         id: generateId('tx'),
+        source: 'manual',
         createdAt: new Date().toISOString(),
       };
       updateState((prev) => ({
         ...prev,
         transactions: [newTx, ...prev.transactions],
       }));
+      void upsertTransactionToDB(newTx);
       setSelectedMonth(getMonthKey(newTx.date));
       showToast('Đã thêm giao dịch mới.');
     }
@@ -376,6 +385,7 @@ export function App() {
       ...prev,
       transactions: [newTx, ...prev.transactions],
     }));
+    void upsertTransactionToDB(newTx);
     setSelectedMonth(getMonthKey(newTx.date));
     showToast(`Đã ghi chi tiêu tiền mặt: ${data.title}`);
   };
@@ -385,6 +395,7 @@ export function App() {
       ...prev,
       transactions: prev.transactions.filter((tx) => tx.id !== id),
     }));
+    void deleteTransactionFromDB(id);
     showToast('Đã xóa giao dịch.', 'info');
   };
 
@@ -405,6 +416,9 @@ export function App() {
       ...prev,
       transactions: [...newTxs, ...prev.transactions],
     }));
+    for (const tx of newTxs) {
+      void upsertTransactionToDB(tx);
+    }
     showToast(`Đã đồng bộ ${newTxs.length} giao dịch từ Viettel Money.`);
   };
 
@@ -492,6 +506,7 @@ export function App() {
       date: getTodayISO(),
       note: `Thu nhập định kỳ tháng ${currentMonth}`,
       createdAt: new Date().toISOString(),
+      source: 'recurring',
       recurringId: item.id,
     };
     updateState((prev) => ({
@@ -501,6 +516,7 @@ export function App() {
         r.id === item.id ? { ...r, lastConfirmedMonth: currentMonth } : r
       ),
     }));
+    void upsertTransactionToDB(newTx);
     setSelectedMonth(currentMonth);
     showToast(`Đã xác nhận nhận ${item.title}.`);
   };
