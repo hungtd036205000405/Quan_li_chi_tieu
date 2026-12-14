@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   GraduationCap,
   Users,
+  Flame,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -38,7 +39,10 @@ import {
   formatVND,
   getMonthKey,
   getRecentMonths,
+  getTodayISO,
 } from '../lib/utils';
+import { CategoryIconBadge } from '../lib/categoryIcons';
+import { DailySpendingCalendar } from '../components/dashboard/DailySpendingCalendar';
 import { CATEGORY_COLORS } from '../data/defaultData';
 import type {
   ExpenseCategory,
@@ -106,6 +110,13 @@ export function DashboardPage({
 
   const monthlyAlertLimit = state.settings.monthlyExpenseAlertLimit ?? 2_800_000;
   const isOverMonthlyLimit = monthSummary.expense > monthlyAlertLimit;
+
+  const dailyLimit = state.settings.dailyExpenseLimit ?? 70_000;
+  const todayISO = getTodayISO();
+  const todayExpenseTotal = state.transactions
+    .filter((tx) => tx.type === 'expense' && tx.date === todayISO)
+    .reduce((s, tx) => s + tx.amount, 0);
+  const isOverDailyLimit = dailyLimit > 0 && todayExpenseTotal > dailyLimit;
 
   const recent6MonthsData = getRecentMonths(selectedMonth, 6).map((mKey) => {
     const sum = calculateMonthSummary(state, mKey);
@@ -199,6 +210,33 @@ export function DashboardPage({
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Daily Expense > 70k Alert */}
+      {isOverDailyLimit && (
+        <div className="flex flex-col gap-2 rounded-2xl border border-rose-300 bg-rose-50/90 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-rose-800/70 dark:bg-rose-950/40">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-900/60 dark:text-rose-300">
+              <Flame className="h-5 w-5" />
+            </div>
+            <div className="text-sm text-rose-950 dark:text-rose-100">
+              <span className="font-semibold">
+                Cảnh báo chi tiêu hôm nay vượt {formatVND(dailyLimit)}/ngày:{' '}
+              </span>
+              Bạn đã tiêu {formatVND(todayExpenseTotal)} hôm nay (vượt{' '}
+              {formatVND(todayExpenseTotal - dailyLimit)}).
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onNavigate('transactions')}
+            className="text-rose-700 hover:bg-rose-100 dark:text-rose-300 dark:hover:bg-rose-900/40"
+          >
+            Kiểm tra ngay
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Button>
         </div>
       )}
 
@@ -340,8 +378,15 @@ export function DashboardPage({
       <TodaySpendingCard
         transactions={state.transactions}
         realtimeConnected={realtimeConnected}
-        dailyLimit={state.settings.dailyExpenseLimit ?? 70_000}
+        dailyLimit={dailyLimit}
         onAddCashExpense={onAddCashExpense}
+      />
+
+      {/* Daily Spending Calendar (Red/Green days) */}
+      <DailySpendingCalendar
+        transactions={state.transactions}
+        selectedMonth={selectedMonth}
+        dailyLimit={dailyLimit}
       />
 
       {/* Monthly Report & Parent/Tutor Income Tracker */}
@@ -558,13 +603,16 @@ export function DashboardPage({
                   key={tx.id}
                   className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                      {tx.title}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {tx.category} • {formatShortDate(tx.date)}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <CategoryIconBadge category={tx.category} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                        {tx.title}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {tx.category} • {formatShortDate(tx.date)}
+                      </p>
+                    </div>
                   </div>
                   <span
                     className={`shrink-0 text-sm font-semibold ${

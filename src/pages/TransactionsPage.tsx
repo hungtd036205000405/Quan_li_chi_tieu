@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../data/defaultData';
+import { CategoryIconBadge } from '../lib/categoryIcons';
 import { exportTransactionsToCSV } from '../lib/financeCalculations';
 import {
   formatMonthLabel,
@@ -260,14 +261,19 @@ export function TransactionsPage({
                     className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                   >
                     <td className="px-5 py-3.5">
-                      <div className="font-medium text-slate-900 dark:text-slate-100">
-                        {tx.title}
-                      </div>
-                      {tx.note && (
-                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                          {tx.note}
+                      <div className="flex items-center gap-3">
+                        <CategoryIconBadge category={tx.category} />
+                        <div>
+                          <div className="font-medium text-slate-900 dark:text-slate-100">
+                            {tx.title}
+                          </div>
+                          {tx.note && (
+                            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                              {tx.note}
+                            </div>
+                          )}
                         </div>
-                      )}
+                      </div>
                     </td>
                     <td className="px-4 py-3.5">
                       <Badge variant={tx.type === 'income' ? 'success' : 'default'}>
