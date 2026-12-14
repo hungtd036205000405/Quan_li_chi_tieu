@@ -109,7 +109,7 @@ function parseNotificationPayload(bodyObj) {
     type = 'income';
   }
 
-  const ndMatch = cleaned.match(/(?:ND|Nội dung|noi dung)[:\s]+(.+)$/i);
+  const ndMatch = cleaned.match(/\b(?:ND|Nội dung|noi dung)[:\s]+(.+)$/i);
   const title =
     (ndMatch ? ndMatch[1] : cleaned.replace(amountMatch[0], '')).trim().slice(0, 80) ||
     'Giao dịch Viettel Money';
